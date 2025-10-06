@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Seimitsu Inventory</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: "Inter", sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+    .glass-card { background: rgba(255,255,255,0.96); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.2); }
+    .floor-selector { transition: all 0.25s ease; border: 2px solid transparent; background-color: rgba(255,255,255,0.8); }
+    .floor-selector.active { border-color: #4f46e5; background: linear-gradient(135deg, #4f46e5, #7c3aed); color: #fff; transform: scale(1.04); box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+    .product-card { transition: all 0.25s ease; border-left: 4px solid transparent; }
+    .floor-1-accent { border-left-color: #ef4444; } .floor-2-accent { border-left-color: #3b82f6; } .floor-3-accent { border-left-color: #10b981; }
+    .qty-btn { transition: transform 0.15s ease; } .qty-btn:hover { transform: scale(1.1); }
+    .notification { animation: slideIn 0.3s ease-out; }
+    @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+  </style>
+</head>
+<body class="min-h-screen">
+
+  <div id="notification-container" class="fixed top-4 right-4 z-40 space-y-2"></div>
+  <div class="max-w-7xl mx-auto p-4">
+    <header class="mb-6">
+      <div class="glass-card p-6 rounded-2xl shadow-xl flex flex-col lg:flex-row justify-between items-center">
+        <div>
+          <h1 class="text-3xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent">
+            Seimitsu Inventory
+          </h1>
+          <p class="text-sm text-gray-600">Warehouse Management</p>
+        </div>
+        <div class="flex items-center space-x-4 mt-4 lg:mt-0">
+          <span class="px-3 py-1 rounded-full text-sm font-medium bg-blue-100 text-blue-800">Local Mode</span>
+          <div class="flex items-center gap-2">
+            <label for="admin-toggle" class="text-sm font-medium text-gray-700">Admin</label>
+            <input id="admin-toggle" type="checkbox" class="w-5 h-5 accent-indigo-600 cursor-pointer" />
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <section id="search-view">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
+        <button class="floor-selector active p-3 rounded-xl text-center font-medium flex flex-col items-center justify-center" data-floor="all">
+          <svg class="w-6 h-6 mb-1" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 21h16.5M4.5 3h15M5.25 3v18m13.5-18v18M9 6.75h6.375M9 12h6.375m-6.375 5.25h6.375M5.25 3h13.5v18H5.25V3z" /></svg>
+          <span>All Floors</span>
+          <div id="count-all" class="text-xs">0</div>
+        </button>
+        <button class="floor-selector p-3 rounded-xl text-center font-medium flex flex-col items-center justify-center" data-floor="1">
+          <svg class="w-6 h-6 mb-1" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z" /></svg>
+          <span>Floor 1</span>
+          <div id="count-1" class="text-xs">0</div>
+        </button>
+        <button class="floor-selector p-3 rounded-xl text-center font-medium flex flex-col items-center justify-center" data-floor="2">
+           <svg class="w-6 h-6 mb-1" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 7.125C2.25 6.504 2.754 6 3.375 6h6c.621 0 1.125.504 1.125 1.125v3.75c0 .621-.504 1.125-1.125 1.125h-6A1.125 1.125 0 012.25 10.875v-3.75zM14.25 8.625c0-.621.504-1.125 1.125-1.125h5.25c.621 0 1.125.504 1.125 1.125v8.25c0 .621-.504 1.125-1.125 1.125h-5.25a1.125 1.125 0 01-1.125-1.125v-8.25zM3.75 16.125c0-.621.504-1.125 1.125-1.125h5.25c.621 0 1.125.504 1.125 1.125v2.25c0 .621-.504 1.125-1.125 1.125h-5.25a1.125 1.125 0 01-1.125-1.125v-2.25z" /></svg>
+          <span>Floor 2</span>
+          <div id="count-2" class="text-xs">0</div>
+        </button>
+        <button class="floor-selector p-3 rounded-xl text-center font-medium flex flex-col items-center justify-center" data-floor="3">
+          <svg class="w-6 h-6 mb-1" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 010 3.75H5.625a1.875 1.875 0 010-3.75z" /></svg>
+          <span>Floor 3</span>
+          <div id="count-3" class="text-xs">0</div>
+        </button>
+      </div>
+      <div class="glass-card p-4 rounded-xl mb-8 shadow-md">
+        <input id="search-input" placeholder="🔍 Search product or location..." class="w-full p-3 border rounded-lg text-gray-800" />
+      </div>
+      <div id="search-results" class="grid md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+      <div id="no-results" class="hidden text-center mt-10 text-gray-700 font-medium">No products found</div>
+    </section>
+
+    <section id="admin-view" class="hidden mt-10">
+      <div class="grid lg:grid-cols-3 gap-8">
+        <div class="glass-card p-6 rounded-xl shadow-lg">
+          <h2 class="text-xl font-semibold mb-4">Add / Update Product</h2>
+          <form id="add-product-form" class="space-y-4">
+            <input type="hidden" id="product-id" />
+            
+            <div>
+              <label class="text-sm font-medium text-gray-600">Product Name</label>
+              <input id="product-name" required class="w-full p-2 border rounded-lg mt-1" />
+            </div>
+
+            <div>
+              <label class="text-sm font-medium text-gray-600">Location Builder</label>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-1">
+                <select id="loc-row" class="location-builder w-full p-2 border rounded-lg bg-white"></select>
+                <select id="loc-rack" class="location-builder w-full p-2 border rounded-lg bg-white"><option>1</option><option>2</option><option>3</option></select>
+                <select id="loc-section" class="location-builder w-full p-2 border rounded-lg bg-white"></select>
+                <select id="loc-position" class="location-builder w-full p-2 border rounded-lg bg-white"></select>
+              </div>
+              <input id="product-location-generated" type="text" placeholder="e.g. A1-1-1" class="w-full p-2 border rounded-lg bg-gray-100 mt-2" disabled readonly>
+            </div>
+            
+            <div>
+              <label class="text-sm font-medium text-gray-600">Quantity</label>
+              <input id="product-quantity" type="number" min="0" value="1" required class="w-full p-2 border rounded-lg mt-1" />
+            </div>
+
+            <div class="flex gap-2 pt-2">
+              <button id="submit-product-btn" type="submit" class="flex-1 bg-indigo-600 text-white py-2 rounded-lg font-medium">Add Product</button>
+              <button id="clear-form-btn" type="button" class="bg-gray-200 px-4 rounded-lg font-medium">Clear</button>
+            </div>
+          </form>
+        </div>
+        <div class="lg:col-span-2 glass-card p-6 rounded-xl shadow-lg">
+          <h2 class="text-xl font-semibold mb-4">Inventory Management</h2>
+          <div class="flex gap-2 items-center mb-4 flex-wrap">
+            <label for="excel-file-input" class="text-sm font-medium">Import:</label>
+            <input id="excel-file-input" type="file" accept=".xlsx, .xls" class="text-sm" />
+            <button id="import-append-btn" class="bg-green-500 text-white px-3 py-1 rounded">Append</button>
+            <button id="import-replace-btn" class="bg-yellow-500 text-white px-3 py-1 rounded">Replace</button>
+          </div>
+          <div class="flex gap-2 items-center mb-4 flex-wrap">
+            <label class="text-sm font-medium">Actions:</label>
+            <button id="export-excel-btn" class="bg-blue-600 text-white px-3 py-1 rounded">Export to Excel</button>
+            <button id="clear-all-btn" class="bg-red-600 text-white px-3 py-1 rounded">Clear All</button>
+          </div>
+          <div id="admin-product-list" class="space-y-2 max-h-[50vh] overflow-y-auto"></div>
+          <div id="no-products-admin" class="hidden text-center text-gray-600 py-6">No items available</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    let products = [], currentFloor = "all", searchQuery = "";
+    const els = {
+      floorBtns: document.querySelectorAll(".floor-selector"), searchInput: document.getElementById("search-input"), searchResults: document.getElementById("search-results"), noResults: document.getElementById("no-results"), adminToggle: document.getElementById("admin-toggle"), adminView: document.getElementById("admin-view"), searchView: document.getElementById("search-view"), addForm: document.getElementById("add-product-form"), productId: document.getElementById("product-id"), productName: document.getElementById("product-name"), 
+      locRow: document.getElementById("loc-row"),
+      locRack: document.getElementById("loc-rack"),
+      locSection: document.getElementById("loc-section"),
+      locPosition: document.getElementById("loc-position"),
+      locGenerated: document.getElementById("product-location-generated"),
+      productQty: document.getElementById("product-quantity"), 
+      submitBtn: document.getElementById("submit-product-btn"), clearBtn: document.getElementById("clear-form-btn"), excelInput: document.getElementById("excel-file-input"), importAppend: document.getElementById("import-append-btn"), 
+      importReplace: document.getElementById("import-replace-btn"), // REFINEMENT: Element for new button
+      exportBtn: document.getElementById("export-excel-btn"), clearAllBtn: document.getElementById("clear-all-btn"), adminList: document.getElementById("admin-product-list"), noAdmin: document.getElementById("no-products-admin"), notif: document.getElementById("notification-container"), counts: { all: document.querySelector("#count-all"), 1: document.querySelector("#count-1"), 2: document.querySelector("#count-2"), 3: document.querySelector("#count-3")}
+    };
+
+    function init() {
+      populateLetterDropdown(els.locRow, 'A', 'T');
+      populateDropdown(els.locSection, 1, 20);
+      populateDropdown(els.locPosition, 1, 6);
+      const savedProducts = localStorage.getItem("inventory_excel_ver");
+      if (savedProducts) products = JSON.parse(savedProducts);
+      renderAll();
+      setupEvents();
+      updateGeneratedLocation();
+    }
+    
+    function populateDropdown(selectElement, start, end) { for (let i = start; i <= end; i++) { const option = document.createElement("option"); option.value = i; option.textContent = i; selectElement.appendChild(option); } }
+    function populateLetterDropdown(selectElement, startChar, endChar) { for (let i = startChar.charCodeAt(0); i <= endChar.charCodeAt(0); i++) { const letter = String.fromCharCode(i); const option = document.createElement("option"); option.value = letter; option.textContent = letter; selectElement.appendChild(option); } }
+    function saveAndRender() { localStorage.setItem("inventory_excel_ver", JSON.stringify(products)); renderAll(); }
+
+    function setupEvents() {
+      els.adminToggle.onchange = e => { els.adminView.classList.toggle("hidden", !e.target.checked); els.searchView.classList.toggle("hidden", e.target.checked); };
+      els.floorBtns.forEach(btn => btn.onclick = () => { els.floorBtns.forEach(b => b.classList.remove("active")); btn.classList.add("active"); currentFloor = btn.dataset.floor; renderSearch(); });
+      els.searchInput.oninput = e => { searchQuery = e.target.value.toLowerCase(); renderSearch(); };
+      els.addForm.onsubmit = handleAddOrUpdate;
+      els.clearBtn.onclick = clearForm;
+      document.body.addEventListener("click", e => { const t = e.target.closest("[data-action]"); if (!t) return; const { action, id, change } = t.dataset; if (action === "edit") fillForm(id); if (action === "del") delItem(id); if (action === "qty") changeQty(id, parseInt(change)); if (action === "bulk-update") handleBulkUpdate(id); });
+      document.querySelectorAll(".location-builder").forEach(el => el.onchange = updateGeneratedLocation);
+      els.importAppend.onclick = () => importExcel(false); // Append
+      els.importReplace.onclick = () => importExcel(true); // Replace
+      els.exportBtn.onclick = exportExcel;
+      els.clearAllBtn.onclick = clearAllItems;
+    }
+
+    function updateGeneratedLocation() { const row = els.locRow.value; const rack = els.locRack.value; const section = els.locSection.value; const position = els.locPosition.value; els.locGenerated.value = `${row}${rack}-${section}-${position}`; }
+    function handleAddOrUpdate(e) { e.preventDefault(); const id = els.productId.value; const productData = { product: els.productName.value.trim(), location: els.locGenerated.value.trim(), floor: parseInt(els.locRack.value), quantity: parseInt(els.productQty.value || 0) }; if (!productData.product || !productData.location) return notify("Please fill all fields.", "error"); if (id) { const index = products.findIndex(p => p.id === id); if (index > -1) { products[index] = { ...products[index], ...productData }; notify("Product updated!", "success"); } } else { productData.id = Date.now().toString(); products.push(productData); notify("Product added!", "success"); } clearForm(); saveAndRender(); }
+    function fillForm(id) { const p = products.find(x => x.id === id); if (!p) return; els.productId.value = p.id; els.productName.value = p.product; els.productQty.value = p.quantity; const locParts = p.location.match(/^([A-Z])(\d+)-(\d+)-(\d+)$/); if (locParts) { els.locRow.value = locParts[1]; els.locRack.value = locParts[2]; els.locSection.value = locParts[3]; els.locPosition.value = locParts[4]; } updateGeneratedLocation(); els.submitBtn.textContent = "Update Product"; }
+    function clearForm() { els.addForm.reset(); els.productId.value = ""; els.submitBtn.textContent = "Add Product"; els.locRow.selectedIndex = 0; els.locRack.selectedIndex = 0; els.locSection.selectedIndex = 0; els.locPosition.selectedIndex = 0; updateGeneratedLocation(); }
+    const card = p => { const el = document.createElement("div"); const fColor = ["", "floor-1-accent", "floor-2-accent", "floor-3-accent"][p.floor] || ""; el.className = `glass-card product-card ${fColor} p-5 rounded-xl`; el.innerHTML = `<div class="flex justify-between items-start"><div><h3 class="font-semibold text-lg">${p.product}</h3><p class="text-sm text-gray-600">📍 ${p.location} • Floor ${p.floor}</p></div><div class="text-right"><p class="text-xs text-gray-500">Qty</p><p class="text-2xl font-bold">${p.quantity}</p></div></div><div class="flex justify-between items-center mt-3 border-t pt-3"><div class="flex gap-2 items-center flex-wrap">
+      <button data-action="qty" data-id="${p.id}" data-change="-1" class="qty-btn bg-red-500 text-white w-8 h-8 rounded-full font-bold" aria-label="Decrease quantity by 1">−</button>
+      <button data-action="qty" data-id="${p.id}" data-change="1" class="qty-btn bg-green-500 text-white w-8 h-8 rounded-full font-bold" aria-label="Increase quantity by 1">+</button>
+      <input type="number" data-input-id="${p.id}" class="w-24 p-1 border rounded-md text-center" placeholder="+50 or -20"><button data-action="bulk-update" data-id="${p.id}" class="bg-indigo-500 hover:bg-indigo-600 text-white px-3 py-1 rounded-md text-sm">Update</button></div><span class="text-xs text-gray-400">${p.id.slice(-6)}</span></div>`; return el; };
+    function handleBulkUpdate(id) { const input = document.querySelector(`[data-input-id="${id}"]`); if (!input) return; const val = parseInt(input.value); if (!val || isNaN(val)) { notify("Please enter a valid number.", "warning"); return; } changeQty(id, val); input.value = ""; }
+    function changeQty(id, delta) { const i = products.findIndex(p => p.id === id); if (i === -1) return; products[i].quantity = Math.max(0, products[i].quantity + delta); notify("Quantity updated.", "success"); saveAndRender(); }
+    // REFINEMENT: Modified import function to handle both append and replace
+    function importExcel(isReplace = false) { const file = els.excelInput.files[0]; if (!file) return notify("Please select an Excel file.", "warning"); if (isReplace && !confirm("This will replace all current inventory. Are you sure?")) return; const reader = new FileReader(); reader.onload = (e) => { const data = new Uint8Array(e.target.result); const workbook = XLSX.read(data, { type: 'array' }); const sheetMappings = { 'Floor 1': 1, 'Floor 2': 2, 'Floor 3': 3 }; let newProducts = []; let itemsAdded = 0; for (const sheetName in sheetMappings) { if (workbook.Sheets[sheetName]) { const floorNum = sheetMappings[sheetName]; const sheetData = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { header: 1 }); sheetData.slice(1).forEach(row => { if(row && row.length > 0 && row[0]){ newProducts.push({ id: Date.now().toString() + Math.random().toString(36).substr(2, 5), product: row[0], location: row[1], quantity: row[2] || 0, floor: floorNum }); itemsAdded++; } }); } } if(itemsAdded > 0) { if (isReplace) { products = newProducts; } else { products.push(...newProducts); } saveAndRender(); notify(`${itemsAdded} items imported successfully!`, "success"); } else { notify("No valid data found in sheets named 'Floor 1', 'Floor 2', or 'Floor 3'.", "error"); } els.excelInput.value = ""; }; reader.readAsArrayBuffer(file); }
+    function exportExcel() { if (products.length === 0) return notify("No data to export.", "warning"); const wb = XLSX.utils.book_new(); const d1 = products.filter(p => p.floor === 1).map(({product, location, quantity}) => ({product, location, quantity})); const d2 = products.filter(p => p.floor === 2).map(({product, location, quantity}) => ({product, location, quantity})); const d3 = products.filter(p => p.floor === 3).map(({product, location, quantity}) => ({product, location, quantity})); const ws1 = XLSX.utils.json_to_sheet(d1); const ws2 = XLSX.utils.json_to_sheet(d2); const ws3 = XLSX.utils.json_to_sheet(d3); XLSX.utils.book_append_sheet(wb, ws1, "Floor 1"); XLSX.utils.book_append_sheet(wb, ws2, "Floor 2"); XLSX.utils.book_append_sheet(wb, ws3, "Floor 3"); XLSX.writeFile(wb, "inventory_export.xlsx"); notify("Exported to Excel successfully!", "success"); }
+    function renderAll() { renderCounts(); renderSearch(); renderAdmin(); }
+    function renderCounts() { const counts = { all: products.length, 1: 0, 2: 0, 3: 0 }; products.forEach(p => { if (counts.hasOwnProperty(p.floor)) counts[p.floor]++; }); Object.keys(els.counts).forEach(k => els.counts[k].textContent = `${counts[k]} items`); }
+    function renderSearch() { const list = products.filter(p => (currentFloor === "all" || p.floor == currentFloor) && (!searchQuery || p.product.toLowerCase().includes(searchQuery) || p.location.toLowerCase().includes(searchQuery))); els.searchResults.innerHTML = ""; list.forEach(p => els.searchResults.appendChild(card(p))); els.noResults.classList.toggle("hidden", list.length > 0); }
+    function renderAdmin() { els.adminList.innerHTML = ""; products.sort((a, b) => a.product.localeCompare(b.product)).forEach(p => els.adminList.appendChild(adminCard(p))); els.noAdmin.classList.toggle("hidden", products.length > 0); }
+    const adminCard = p => { const el = document.createElement("div"); el.className = "flex justify-between items-center p-3 bg-gray-50 rounded"; el.innerHTML = `<div><p class="font-semibold">${p.product}</p><p class="text-sm text-gray-500">Qty: ${p.quantity} • Floor ${p.floor} • ${p.location}</p></div><div class="flex gap-2"><button data-action="edit" data-id="${p.id}" class="text-blue-600">Edit</button><button data-action="del" data-id="${p.id}" class="text-red-600">Del</button></div>`; return el; };
+    function delItem(id) { if (!confirm("Delete product?")) return; products = products.filter(p => p.id !== id); saveAndRender(); notify("Product deleted.", "success"); }
+    function clearAllItems() { if (!confirm("DANGER: This will delete all products. Are you sure?")) return; products = []; saveAndRender(); notify("All products deleted.", "success"); }
+    function notify(msg, type = "info") { const colors = { success: "bg-green-500", error: "bg-red-500", warning: "bg-yellow-500" }; const el = document.createElement("div"); el.className = `notification text-white px-4 py-2 rounded shadow-lg ${colors[type]}`; el.textContent = msg; els.notif.appendChild(el); setTimeout(() => el.remove(), 3500); }
+    
+    init();
+  </script>
+</body>
+</html>
